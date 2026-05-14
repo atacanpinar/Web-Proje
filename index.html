@@ -1,0 +1,769 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>KurX – Güncel Döviz Çevirici</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" />
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.css" />
+  <link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet" />
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/jquery@3.7.1/dist/jquery.min.js"></script>
+
+  <style>
+    :root{
+      --bg:#080c14;--surface:#0f1623;--card:#131c2e;--border:#1e2d47;
+      --gold:#f5a623;--cyan:#22d3ee;--text:#e2e8f0;--muted:#94a3b8;
+      --green:#34d399;--red:#f87171;--radius:14px;
+      --fh:'Syne',sans-serif;--fm:'Space Mono',monospace;
+    }
+    [data-theme="light"]{--bg:#f0f4f8;--surface:#fff;--card:#fff;--border:#d1dae8;--text:#1e2a3a;--muted:#7a8a9e}
+    *,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+    body{background:var(--bg);color:var(--text);font-family:var(--fm);min-height:100vh;transition:background .3s,color .3s}
+    body::before{content:'';position:fixed;inset:0;z-index:-1;
+      background:radial-gradient(ellipse 60% 40% at 20% 30%,rgba(245,166,35,.07) 0%,transparent 60%),
+                 radial-gradient(ellipse 50% 60% at 80% 70%,rgba(34,211,238,.05) 0%,transparent 60%),var(--bg);
+      pointer-events:none}
+
+    /* NAVBAR */
+    .navbar-custom{background:rgba(15,22,35,.9);backdrop-filter:blur(12px);border-bottom:1px solid var(--border);padding:.75rem 0}
+    .brand{font-family:var(--fh);font-weight:800;font-size:1.5rem;color:var(--gold)!important;text-decoration:none}
+    .brand span{color:var(--cyan)}
+    .theme-btn{background:var(--border);border:none;color:var(--text);width:36px;height:36px;border-radius:50%;cursor:pointer;display:flex;align-items:center;justify-content:center;transition:background .2s}
+    .theme-btn:hover{background:var(--gold);color:#000}
+
+    /* API STATUS BAR */
+    .api-bar{background:var(--surface);border-bottom:1px solid var(--border);padding:6px 0;font-size:.72rem;color:var(--muted);font-family:var(--fh)}
+    .api-dot{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:6px;background:var(--muted)}
+    .api-dot.live{background:var(--green);animation:pulse 2s infinite}
+    .api-dot.loading{background:var(--gold);animation:pulse .6s infinite}
+    .api-dot.err{background:var(--red)}
+    @keyframes pulse{0%,100%{opacity:1}50%{opacity:.35}}
+
+    /* TICKER */
+    .ticker-wrap{background:color-mix(in srgb,var(--surface) 95%,var(--gold));border-bottom:1px solid var(--border);overflow:hidden;height:34px;display:flex;align-items:center}
+    .ticker-label{background:var(--gold);color:#000;font-size:.65rem;font-weight:700;letter-spacing:1px;padding:0 12px;height:100%;display:flex;align-items:center;flex-shrink:0;font-family:var(--fh)}
+    .ticker-inner{overflow:hidden;flex:1}
+    .ticker-track{display:flex;animation:tkMove 40s linear infinite;white-space:nowrap}
+    .ticker-item{font-size:.7rem;padding:0 16px;color:var(--muted)}
+    .ticker-item .val{color:var(--text);font-weight:700}
+    .up{color:var(--green)}.dn{color:var(--red)}
+    @keyframes tkMove{from{transform:translateX(0)}to{transform:translateX(-50%)}}
+
+    /* LABELS */
+    .lbl{font-family:var(--fh);font-size:.63rem;letter-spacing:2px;color:#c0cbda;text-transform:uppercase;margin-bottom:.35rem}
+    .sec-title{font-family:var(--fh);font-size:1.5rem;font-weight:800;line-height:1.15}
+    .sec-title .accent{color:var(--gold)}
+
+    /* CARD */
+    .glass-card{background:var(--card);border:1px solid var(--border);border-radius:var(--radius);padding:1.5rem;transition:border-color .2s}
+    .glass-card:hover{border-color:rgba(245,166,35,.3)}
+
+    /* CONVERTER */
+    .conv-wrap{background:linear-gradient(135deg,var(--card) 0%,color-mix(in srgb,var(--card) 88%,var(--cyan)) 100%);border:1px solid var(--border);border-radius:20px;padding:2rem}
+    .flag-abs{position:absolute;left:12px;top:50%;transform:translateY(-50%);font-size:1.2rem;pointer-events:none;z-index:5}
+    .fi{background:var(--surface)!important;border:1.5px solid var(--border)!important;color:var(--text)!important;border-radius:10px!important;font-family:var(--fm);transition:border-color .2s!important}
+    .fi:focus{border-color:var(--gold)!important;box-shadow:0 0 0 3px rgba(245,166,35,.15)!important;outline:none!important}
+    #fromAmount,#toAmount{font-size:1.4rem!important;font-weight:700}
+    .cur-sel{padding-left:2.7rem!important;font-size:.88rem!important;cursor:pointer;height:44px!important}
+    .swap-btn{background:var(--border);border:2px solid var(--border);color:var(--text);width:44px;height:44px;border-radius:50%;display:flex;align-items:center;justify-content:center;cursor:pointer;font-size:1.1rem;transition:all .25s;margin:0 auto}
+    .swap-btn:hover{background:var(--gold);color:#000;border-color:var(--gold);transform:rotate(180deg)}
+    .result-box{background:rgba(245,166,35,.08);border:1px solid rgba(245,166,35,.3);border-radius:12px;padding:1.2rem 1.4rem;margin-top:1.2rem}
+    .result-amount{font-size:1.9rem;font-weight:700;color:var(--gold)}
+    .result-rate{font-size:.76rem;color:var(--muted);margin-top:.2rem}
+    .conv-btn{background:var(--gold);color:#000;border:none;border-radius:10px;font-family:var(--fh);font-weight:700;font-size:.95rem;padding:.7rem 1.5rem;width:100%;cursor:pointer;letter-spacing:.5px;transition:all .2s;margin-top:1rem}
+    .conv-btn:hover{background:#fbbf24;transform:translateY(-1px);box-shadow:0 6px 20px rgba(245,166,35,.35)}
+    .conv-btn:active{transform:none}
+
+    /* RANGE TABS */
+    .rtab{background:var(--border);border:1px solid var(--border);color:var(--muted);border-radius:8px;padding:4px 12px;font-size:.72rem;cursor:pointer;font-family:var(--fh);font-weight:600;transition:all .15s}
+    .rtab.active,.rtab:hover{background:var(--gold);color:#000;border-color:var(--gold)}
+
+    /* TABLE */
+    .rt{width:100%;border-collapse:collapse}
+    .rt th{font-size:.62rem;letter-spacing:1.5px;color:var(--muted);text-transform:uppercase;font-family:var(--fh);padding:.45rem .65rem;border-bottom:1px solid var(--border);text-align:left}
+    .rt td{padding:.5rem .65rem;font-size:.84rem;vertical-align:middle}
+    .rt tr:not(:last-child) td{border-bottom:1px solid rgba(30,45,71,.5)}
+    .rt tr:hover td{background:rgba(245,166,35,.05)}
+    .cc{font-weight:700;color:var(--cyan)}
+    .fv{font-weight:700}
+    .fav-btn{background:none;border:none;color:var(--muted);cursor:pointer;font-size:.95rem;padding:0;transition:color .15s}
+    .fav-btn.on,.fav-btn:hover{color:var(--gold)}
+
+    /* SEARCH */
+    .srch{background:var(--surface)!important;border:1.5px solid var(--border)!important;color:var(--text)!important;border-radius:10px!important;font-family:var(--fm);font-size:.82rem}
+    .srch:focus{border-color:var(--gold)!important;box-shadow:0 0 0 3px rgba(245,166,35,.12)!important}
+    .srch::placeholder{color:var(--muted)}
+
+    /* STAT */
+    .stat-c{background:var(--card);border:1px solid var(--border);border-radius:var(--radius);padding:.9rem 1.1rem}
+    .stat-l{font-size:.63rem;letter-spacing:1px;color:var(--muted);text-transform:uppercase;font-family:var(--fh)}
+    .stat-v{font-size:1.2rem;font-weight:700;margin-top:.15rem}
+
+    /* SPINNER */
+    .ov{position:absolute;inset:0;background:rgba(8,12,20,.75);border-radius:var(--radius);display:flex;align-items:center;justify-content:center;z-index:10}
+    .sp{width:32px;height:32px;border:3px solid var(--border);border-top-color:var(--gold);border-radius:50%;animation:spin .7s linear infinite}
+    @keyframes spin{to{transform:rotate(360deg)}}
+
+    /* MULTI */
+    .mc-sel{background:var(--surface)!important;border:1.5px solid var(--border)!important;color:var(--text)!important;border-radius:8px!important;font-family:var(--fm);font-size:.85rem;cursor:pointer}
+    .mc-sel:focus{border-color:var(--cyan)!important;box-shadow:0 0 0 3px rgba(34,211,238,.12)!important}
+
+    /* COUNTDOWN */
+    .countdown-ring{position:relative;width:40px;height:40px;flex-shrink:0}
+    .countdown-ring svg{transform:rotate(-90deg)}
+    .countdown-ring circle{fill:none;stroke:var(--border);stroke-width:3}
+    .countdown-ring .prog{stroke:var(--gold);stroke-dasharray:100;stroke-linecap:round;transition:stroke-dashoffset .5s linear}
+    .countdown-num{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:.65rem;font-weight:700;color:var(--gold);font-family:var(--fh)}
+
+    footer{background:var(--surface);border-top:1px solid var(--border);padding:1.5rem 0;font-size:.78rem;color:var(--muted)}
+    .brand-sm{font-family:var(--fh);font-weight:800;color:var(--gold)}
+    .fade-in{opacity:0;transform:translateY(14px);animation:fi .5s ease forwards}
+    @keyframes fi{to{opacity:1;transform:none}}
+    .d1{animation-delay:.1s}.d2{animation-delay:.2s}.d3{animation-delay:.3s}
+
+    /* Rate flash animation */
+    @keyframes rateFlash{0%{background:rgba(245,166,35,.25)}100%{background:transparent}}
+    .rate-updated{animation:rateFlash 1s ease}
+
+    option{background:#131c2e;color:#e2e8f0}
+
+    /* ── RESPONSIVE ─────────────────────────────────────────── */
+    @media(max-width:991px){
+      .sec-title{font-size:1.3rem}
+      .conv-wrap{padding:1.4rem}
+      .result-amount{font-size:1.5rem}
+      #rateChart{height:180px!important}
+    }
+    @media(max-width:767px){
+      .navbar-custom .container{padding:0 .75rem}
+      .brand{font-size:1.25rem}
+
+      .api-bar .container{flex-wrap:wrap;gap:4px}
+      .api-bar{padding:5px 0;font-size:.65rem}
+      #countdownWrap span:first-child{display:none}
+
+      .ticker-wrap{height:28px}
+      .ticker-item{font-size:.62rem;padding:0 10px}
+      .ticker-label{font-size:.58rem;padding:0 8px}
+
+      .sec-title{font-size:1.15rem}
+      .conv-wrap{padding:1rem;border-radius:14px}
+      #fromAmount,#toAmount{font-size:1.1rem!important}
+      .cur-sel{font-size:.78rem!important;height:40px!important}
+      .flag-abs{font-size:1rem}
+      .swap-btn{width:38px;height:38px;font-size:.95rem;margin:.5rem auto}
+      .conv-btn{font-size:.85rem;padding:.6rem 1rem}
+      .result-amount{font-size:1.3rem}
+      .result-rate{font-size:.7rem}
+      .result-box{padding:.9rem 1rem}
+
+      .glass-card{padding:1rem}
+      #rateChart{height:160px!important}
+      .rtab{padding:3px 8px;font-size:.65rem}
+      .rt td{padding:.4rem .5rem;font-size:.78rem}
+      .rt th{font-size:.58rem;padding:.35rem .5rem}
+      .srch{font-size:.78rem}
+
+      .stat-c{padding:.65rem .8rem}
+      .stat-v{font-size:1rem}
+      .stat-l{font-size:.58rem}
+
+      .mc-sel{font-size:.78rem}
+      #mResults .stat-v{font-size:.82rem}
+
+      footer{font-size:.7rem;padding:1rem 0}
+      footer .row>div{text-align:center!important;margin-bottom:.3rem}
+    }
+    @media(max-width:480px){
+      main.container{padding-left:.5rem;padding-right:.5rem}
+      .sec-title{font-size:1rem}
+      .conv-wrap{padding:.85rem;border-radius:12px}
+      #fromAmount,#toAmount{font-size:1rem!important}
+      .cur-sel{font-size:.72rem!important;padding-left:2.2rem!important}
+      .flag-abs{font-size:.9rem;left:8px}
+      .result-amount{font-size:1.15rem}
+      .lbl{font-size:.58rem;letter-spacing:1.5px}
+      .glass-card{padding:.85rem;border-radius:12px}
+      #rateChart{height:140px!important}
+      .rtab{padding:2px 6px;font-size:.6rem}
+      .rt td{font-size:.72rem;padding:.35rem .4rem}
+      .cc{font-size:.72rem}
+      .rt td span[style*="font-size:1.05rem"]{font-size:.9rem!important}
+      .rt td span[style*="font-size:.7rem"]{font-size:.6rem!important}
+      #mResults .col-6{flex:0 0 50%;max-width:50%}
+      .ticker-wrap{height:24px}
+      .ticker-item{font-size:.55rem;padding:0 7px}
+    }
+  </style>
+</head>
+<body>
+
+<!-- NAVBAR -->
+<nav class="navbar-custom">
+  <div class="container d-flex align-items-center justify-content-between">
+    <a class="brand" href="#">Kur<span>X</span></a>
+    <div class="d-flex align-items-center gap-3">
+      <button class="theme-btn" id="themeBtn"><i class="bi bi-moon-fill" id="themeIco"></i></button>
+    </div>
+  </div>
+</nav>
+
+<!-- API STATUS BAR -->
+<div class="api-bar">
+  <div class="container d-flex align-items-center justify-content-between gap-3">
+    <div class="d-flex align-items-center gap-2">
+      <span class="api-dot loading" id="apiDot"></span>
+      <span id="apiMsg">Güncel kurlar alınıyor…</span>
+    </div>
+    <div class="d-flex align-items-center gap-3">
+      <span id="lastUpdateTime" style="color:var(--muted)"></span>
+      <!-- Countdown ring -->
+      <div class="d-flex align-items-center gap-2" id="countdownWrap" style="display:none!important">
+        <span style="font-size:.68rem;color:var(--muted)">Sonraki güncelleme:</span>
+        <div class="countdown-ring">
+          <svg viewBox="0 0 36 36" width="36" height="36">
+            <circle cx="18" cy="18" r="15.9"/>
+            <circle class="prog" id="progCircle" cx="18" cy="18" r="15.9" stroke-dashoffset="0"/>
+          </svg>
+          <div class="countdown-num" id="countdownNum">10</div>
+        </div>
+      </div>
+      <button id="refreshBtn" style="background:transparent;border:1px solid var(--border);color:var(--muted);border-radius:8px;padding:3px 10px;font-size:.68rem;cursor:pointer;font-family:var(--fh);font-weight:600;transition:all .2s">
+        <i class="bi bi-arrow-clockwise me-1"></i>Yenile
+      </button>
+    </div>
+  </div>
+</div>
+
+<!-- TICKER -->
+<div class="ticker-wrap">
+  <div class="ticker-label">KUR</div>
+  <div class="ticker-inner">
+    <div class="ticker-track" id="tickerTrack"><span class="ticker-item">Kurlar yükleniyor…</span></div>
+  </div>
+</div>
+
+<!-- MAIN -->
+<main class="container py-4 py-md-5">
+
+  <!-- Row 1 -->
+  <div class="row g-4 mb-4 align-items-start">
+    <!-- Hero -->
+    <div class="col-lg-4 fade-in">
+      <p class="lbl">BMT216 · Proje</p>
+      <h1 class="sec-title">Anlık<br><span class="accent">Döviz</span><br>Çevirici</h1>
+      <p class="mt-3" style="font-size:.82rem;color:var(--muted);line-height:1.75">
+        Gerçek zamanlı kur verisi.<br>
+        10 dakikada bir otomatik güncelleme.<br>
+        31 para birimi desteği.
+      </p>
+      <div class="row g-2 mt-3">
+        <div class="col-6">
+          <div class="stat-c">
+            <div class="stat-l">Para Birimi</div>
+            <div class="stat-v" style="color:var(--cyan)">31</div>
+            <div style="font-size:.7rem;color:var(--muted)">desteklenen</div>
+          </div>
+        </div>
+        <div class="col-6">
+          <div class="stat-c">
+            <div class="stat-l">Son Güncelleme</div>
+            <div class="stat-v" style="color:var(--green);font-size:.8rem" id="stDate">—</div>
+            <div style="font-size:.7rem;color:var(--muted)" id="stSource">Yükleniyor…</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Converter -->
+    <div class="col-lg-8 fade-in d1">
+      <div class="conv-wrap">
+        <div class="d-flex justify-content-between align-items-center mb-3">
+          <span style="font-family:var(--fh);font-weight:700;font-size:.95rem">Para Birimi Dönüştür</span>
+          <span style="font-size:.7rem;color:var(--muted)" id="rateTs"></span>
+        </div>
+        <div class="row g-3">
+          <!-- FROM -->
+          <div class="col-md-5">
+            <div class="lbl">Miktar</div>
+            <input type="number" id="fromAmount" class="form-control fi" value="1" min="0" step="any" />
+            <div class="lbl mt-2">Para Birimi</div>
+            <div class="position-relative">
+              <span class="flag-abs" id="fromFlag">🇪🇺</span>
+              <select id="fromSel" class="form-select fi cur-sel"></select>
+            </div>
+          </div>
+          <!-- Swap -->
+          <div class="col-md-2 d-flex flex-column align-items-center justify-content-center gap-2" style="padding-top:1.5rem">
+            <button class="swap-btn" id="swapBtn"><i class="bi bi-arrow-left-right"></i></button>
+            <span style="font-size:.6rem;color:var(--muted)">DEĞİŞTİR</span>
+          </div>
+          <!-- TO -->
+          <div class="col-md-5">
+            <div class="lbl">Sonuç</div>
+            <input type="number" id="toAmount" class="form-control fi" readonly placeholder="—" />
+            <div class="lbl mt-2">Hedef Para Birimi</div>
+            <div class="position-relative">
+              <span class="flag-abs" id="toFlag">🇹🇷</span>
+              <select id="toSel" class="form-select fi cur-sel"></select>
+            </div>
+          </div>
+        </div>
+        <button class="conv-btn" id="convBtn"><i class="bi bi-arrow-repeat me-2"></i>Dönüştür</button>
+        <div class="result-box" id="resultBox" style="display:none">
+          <div class="d-flex flex-wrap justify-content-between align-items-center">
+            <div>
+              <div class="result-amount" id="resAmt"></div>
+              <div class="result-rate" id="resRate"></div>
+            </div>
+            <div class="text-end">
+              <div style="font-size:.7rem;color:var(--muted)">Ters Kur</div>
+              <div style="font-size:.88rem;font-weight:700;color:var(--cyan)" id="resRev"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Row 2 -->
+  <div class="row g-4 mb-4">
+    <!-- Chart -->
+    <div class="col-lg-7 fade-in d2">
+      <div class="glass-card" style="position:relative">
+        <div class="ov" id="chartOv" style="display:none"><div class="sp"></div></div>
+        <div class="d-flex flex-wrap justify-content-between align-items-center mb-3 gap-2">
+          <div>
+            <p class="lbl mb-0">Geçmiş Kur Grafiği</p>
+            <span style="font-size:.8rem;color:var(--muted)" id="chartSub">EUR → TRY</span>
+          </div>
+          <div class="d-flex gap-1">
+            <button class="rtab active" data-d="7">7G</button>
+            <button class="rtab" data-d="30">1A</button>
+            <button class="rtab" data-d="90">3A</button>
+            <button class="rtab" data-d="180">6A</button>
+          </div>
+        </div>
+        <canvas id="rateChart" height="220"></canvas>
+      </div>
+    </div>
+    <!-- Table -->
+    <div class="col-lg-5 fade-in d3">
+      <div class="glass-card h-100" style="position:relative;overflow:hidden">
+        <div class="ov" id="tableOv"><div class="sp"></div></div>
+        <div class="d-flex justify-content-between align-items-center mb-2">
+          <p class="lbl mb-0">Popüler Kurlar</p>
+          <span style="font-size:.68rem;color:var(--muted)">1 <span id="baseLbl">EUR</span> =</span>
+        </div>
+        <input type="text" id="srch" class="form-control srch mb-3" placeholder="🔍  Ara… (USD, TRY, Euro…)" />
+        <div style="max-height:340px;overflow-y:auto">
+          <table class="rt">
+            <thead><tr><th>Para Birimi</th><th>Kur</th><th>Değişim</th><th>Fav</th></tr></thead>
+            <tbody id="ratesTbody"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Row 3: Multi -->
+  <div class="fade-in d3">
+    <div class="glass-card">
+      <p class="lbl">Hızlı Çoklu Hesaplama</p>
+      <p style="font-size:.8rem;color:var(--muted);margin-bottom:1rem">Farklı tutarları aynı anda dönüştür.</p>
+      <div class="row g-2 align-items-end">
+        <div class="col-sm-4 col-md-3"><div class="lbl">Kaynak</div><select id="mFrom" class="form-select mc-sel"></select></div>
+        <div class="col-sm-4 col-md-3"><div class="lbl">Hedef</div><select id="mTo" class="form-select mc-sel"></select></div>
+        <div class="col-sm-4 col-md-2"><button class="conv-btn mt-0" id="mCalcBtn" style="padding:.45rem .75rem;font-size:.8rem">Hesapla</button></div>
+      </div>
+      <div class="row g-2 mt-3" id="mResults"></div>
+    </div>
+  </div>
+</main>
+
+<footer>
+  <div class="container">
+    <div class="row align-items-center">
+      <div class="col-md-6 mb-1 mb-md-0"><span class="brand-sm">KurX</span> — Güncel Para Birimi Dönüştürücü</div>
+      <div class="col-md-6 text-md-end">BMT216 · Gazi Üniversitesi · 2026 · Gerçek zamanlı kur verisi</div>
+    </div>
+  </div>
+</footer>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+
+<script>
+/* ================================================================
+   KurX – Güncel Para Birimi Dönüştürücü
+   Teknolojiler: HTML5, CSS3, JavaScript, jQuery, Bootstrap 5
+   Kur Kaynağı: Frankfurter API (ECB verileri)
+   Güncelleme: Her 10 dakikada bir otomatik
+   ================================================================ */
+
+// ── Para birimi meta verisi ─────────────────────────────────────
+var META = {
+  AUD:{n:"Avustralya Doları",f:"🇦🇺"},BGN:{n:"Bulgar Levası",f:"🇧🇬"},BRL:{n:"Brezilya Reali",f:"🇧🇷"},
+  CAD:{n:"Kanada Doları",f:"🇨🇦"},CHF:{n:"İsviçre Frangı",f:"🇨🇭"},CNY:{n:"Çin Yuanı",f:"🇨🇳"},
+  CZK:{n:"Çek Korunası",f:"🇨🇿"},DKK:{n:"Danimarka Kronu",f:"🇩🇰"},EUR:{n:"Euro",f:"🇪🇺"},
+  GBP:{n:"İngiliz Sterlini",f:"🇬🇧"},HKD:{n:"Hong Kong Doları",f:"🇭🇰"},HUF:{n:"Macar Forinti",f:"🇭🇺"},
+  IDR:{n:"Endonezya Rupisi",f:"🇮🇩"},ILS:{n:"İsrail Şekeli",f:"🇮🇱"},INR:{n:"Hint Rupisi",f:"🇮🇳"},
+  ISK:{n:"İzlanda Kronu",f:"🇮🇸"},JPY:{n:"Japon Yeni",f:"🇯🇵"},KRW:{n:"G. Kore Wonu",f:"🇰🇷"},
+  MXN:{n:"Meksika Pesosu",f:"🇲🇽"},MYR:{n:"Malezya Ringgiti",f:"🇲🇾"},NOK:{n:"Norveç Kronu",f:"🇳🇴"},
+  NZD:{n:"Yeni Zelanda Doları",f:"🇳🇿"},PHP:{n:"Filipin Pesosu",f:"🇵🇭"},PLN:{n:"Polonya Zlotisi",f:"🇵🇱"},
+  RON:{n:"Romen Leyi",f:"🇷🇴"},SEK:{n:"İsveç Kronu",f:"🇸🇪"},SGD:{n:"Singapur Doları",f:"🇸🇬"},
+  THB:{n:"Tayland Bahtı",f:"🇹🇭"},TRY:{n:"Türk Lirası",f:"🇹🇷"},USD:{n:"Amerikan Doları",f:"🇺🇸"},
+  ZAR:{n:"G. Afrika Randı",f:"🇿🇦"}
+};
+
+var FALLBACK = {
+  EUR:1,USD:1.1715,TRY:53.2069,GBP:0.86713,JPY:184.83,AUD:1.6158,CAD:1.6039,CHF:0.9155,CNY:7.9556,INR:112.08,
+  MXN:20.18,NOK:10.74,SEK:10.915,DKK:7.4738,PLN:4.2513,CZK:24.347,HUF:358.7,RON:5.2061,BGN:1.956,ISK:143.6,
+  HKD:9.1735,SGD:1.4904,NZD:1.9749,ZAR:19.27,KRW:1743.87,IDR:20497,THB:37.88,MYR:4.6046,PHP:71.925,ILS:3.4066,BRL:5.7449
+};
+
+var ALL_CODES = Object.keys(META).sort();
+var POPULAR   = ["USD","EUR","GBP","TRY","JPY","CHF","CAD","AUD","CNY","INR","KRW","NOK"];
+
+var rates     = JSON.parse(JSON.stringify(FALLBACK));
+var prevRates = JSON.parse(JSON.stringify(FALLBACK));
+var rateChart = null;
+var chartDays = 7;
+var curFrom   = "EUR";
+var curTo     = "TRY";
+var favorites = ["TRY","USD","GBP"];
+var refreshInterval = null;
+var REFRESH_SECS = 600; // 10 dakika
+var countdownVal = REFRESH_SECS;
+
+try { favorites = JSON.parse(localStorage.getItem("kurx_favs") || '["TRY","USD","GBP"]'); } catch(e){}
+
+// ── Yardımcılar ─────────────────────────────────────────────────
+function getMeta(c){ return META[c] || {n:c,f:"💱"}; }
+function fmtNum(n,d){
+  if(isNaN(n)||n===null) return "—";
+  d = (d!==undefined)?d:4;
+  return parseFloat(n.toFixed(d)).toLocaleString("tr-TR",{maximumFractionDigits:d});
+}
+function cvt(amt,from,to){
+  if(!from||!to||from===to) return amt;
+  var inEur = from==="EUR"?amt:amt/(rates[from]||1);
+  return to==="EUR"?inEur:inEur*(rates[to]||1);
+}
+function nowStr(){
+  return new Date().toLocaleString("tr-TR",{day:"2-digit",month:"2-digit",year:"numeric",hour:"2-digit",minute:"2-digit"});
+}
+
+// ── Seçiciler ────────────────────────────────────────────────────
+function buildSelects(){
+  var targets=[{id:"fromSel",sel:"EUR"},{id:"toSel",sel:"TRY"},{id:"mFrom",sel:"EUR"},{id:"mTo",sel:"TRY"}];
+  targets.forEach(function(t){
+    var el=document.getElementById(t.id); if(!el) return;
+    var cur=el.value||t.sel;
+    el.innerHTML="";
+    ALL_CODES.forEach(function(code){
+      var o=document.createElement("option");
+      o.value=code;
+      o.textContent=getMeta(code).f+"  "+code+" – "+getMeta(code).n;
+      if(code===cur) o.selected=true;
+      el.appendChild(o);
+    });
+  });
+}
+
+// ── Kur tablosu ─────────────────────────────────────────────────
+function buildTable(filter){
+  filter=(filter||"").toLowerCase();
+  var base=document.getElementById("fromSel").value||"EUR";
+  document.getElementById("baseLbl").textContent=base;
+  var codes=ALL_CODES.filter(function(c){
+    if(c===base) return false;
+    if(!filter) return true;
+    return c.toLowerCase().indexOf(filter)>-1||getMeta(c).n.toLowerCase().indexOf(filter)>-1;
+  });
+  var seen={},ordered=[];
+  var addC=function(c){if(codes.indexOf(c)>-1&&!seen[c]){seen[c]=1;ordered.push(c);}};
+  favorites.forEach(addC); POPULAR.forEach(addC); codes.forEach(addC);
+  ordered=ordered.slice(0,50);
+  var tbody=document.getElementById("ratesTbody");
+  tbody.innerHTML="";
+  ordered.forEach(function(code){
+    var rate=cvt(1,base,code);
+    var bR=base==="EUR"?1:(rates[base]||1);
+    var pBR=base==="EUR"?1:(prevRates[base]||1);
+    var cur=(rates[code]||1)/bR;
+    var prv=(prevRates[code]||1)/pBR;
+    var pct=(prv>0)?((cur-prv)/prv*100):null;
+    var chgHtml='<span style="color:var(--muted)">—</span>';
+    if(pct!==null&&Math.abs(pct)>0.0001){
+      var cls=pct>=0?"up":"dn",ico=pct>=0?"▲":"▼";
+      chgHtml='<span class="'+cls+'">'+ico+' '+Math.abs(pct).toFixed(2)+'%</span>';
+    }
+    var isFav=favorites.indexOf(code)>-1;
+    var d=(code==="IDR"||code==="KRW"||code==="HUF"||code==="ISK")?1:4;
+    var mt=getMeta(code);
+    var tr=document.createElement("tr");
+    tr.innerHTML='<td><span style="font-size:1.05rem">'+mt.f+'</span><span class="cc ms-1">'+code+'</span>'+
+      '<span style="color:var(--muted);font-size:.7rem;display:block;margin-left:1.5rem">'+mt.n+'</span></td>'+
+      '<td class="fv" id="tv_'+code+'">'+fmtNum(rate,d)+'</td>'+
+      '<td>'+chgHtml+'</td>'+
+      '<td><button class="fav-btn'+(isFav?' on':'')+'" data-c="'+code+'"><i class="bi bi-star'+(isFav?'-fill':'')+'"></i></button></td>';
+    tbody.appendChild(tr);
+  });
+  tbody.querySelectorAll(".fav-btn").forEach(function(btn){
+    btn.addEventListener("click",function(){
+      var c=this.dataset.c,idx=favorites.indexOf(c);
+      if(idx>-1){favorites.splice(idx,1);this.classList.remove("on");this.innerHTML='<i class="bi bi-star"></i>';}
+      else{favorites.push(c);this.classList.add("on");this.innerHTML='<i class="bi bi-star-fill"></i>';}
+      try{localStorage.setItem("kurx_favs",JSON.stringify(favorites));}catch(e){}
+    });
+  });
+  document.getElementById("tableOv").style.display="none";
+}
+
+// ── Dönüşüm ─────────────────────────────────────────────────────
+function doConvert(){
+  var from=document.getElementById("fromSel").value;
+  var to=document.getElementById("toSel").value;
+  var amount=parseFloat(document.getElementById("fromAmount").value)||0;
+  if(!from||!to) return;
+  curFrom=from; curTo=to;
+  var result=cvt(amount,from,to);
+  var rate=cvt(1,from,to);
+  var rev=cvt(1,to,from);
+  document.getElementById("toAmount").value=parseFloat(result.toFixed(4));
+  document.getElementById("resAmt").textContent=fmtNum(result,4)+" "+to;
+  document.getElementById("resRate").textContent="1 "+from+" = "+fmtNum(rate,6)+" "+to;
+  document.getElementById("resRev").textContent="1 "+to+" = "+fmtNum(rev,6)+" "+from;
+  document.getElementById("fromFlag").textContent=getMeta(from).f;
+  document.getElementById("toFlag").textContent=getMeta(to).f;
+  document.getElementById("resultBox").style.display="block";
+  buildTable(document.getElementById("srch").value);
+}
+
+// ── Ticker ────────────────────────────────────────────────────────
+function buildTicker(){
+  var pairs=["USD","GBP","TRY","JPY","CHF","CAD","AUD","CNY","INR","KRW","NOK","SEK"];
+  var html="";
+  pairs.forEach(function(c){
+    if(!rates[c]) return;
+    var r=rates[c],pr=prevRates[c];
+    var cls=(pr&&Math.abs(r-pr)>0.0001)?(r>pr?"up":"dn"):"";
+    var ico=(pr&&Math.abs(r-pr)>0.0001)?(r>pr?"▲":"▼"):"";
+    html+='<span class="ticker-item">EUR/'+c+' <span class="val">'+fmtNum(r,4)+'</span> <span class="'+cls+'">'+ico+'</span></span>';
+  });
+  document.getElementById("tickerTrack").innerHTML=html+html;
+}
+
+// ── Grafik (jQuery AJAX) ──────────────────────────────────────────
+var CHART_URLS=["https://api.frankfurter.dev/v1/","https://api.frankfurter.app/"];
+
+function drawChart(from,to,days){
+  $("#chartOv").show();
+  $("#chartSub").text(from+" → "+to+" · Son "+days+" gün");
+  var end=new Date(),start=new Date();
+  start.setDate(start.getDate()-days);
+  var s=start.toISOString().slice(0,10),e=end.toISOString().slice(0,10);
+  tryChartFrom(0,from,to,s,e);
+}
+
+function tryChartFrom(idx,from,to,s,e){
+  if(idx>=CHART_URLS.length){ $("#chartOv").hide(); return; }
+  $.ajax({
+    url:CHART_URLS[idx]+s+".."+e+"?from="+from+"&to="+to,
+    dataType:"json",
+    timeout:12000,
+    success:function(data){
+      var entries=Object.keys(data.rates).map(function(d){return{date:d,rate:data.rates[d][to]};});
+      if(!entries.length){ $("#chartOv").hide(); return; }
+      var labels=entries.map(function(e){return e.date;});
+      var values=entries.map(function(e){return e.rate;});
+      var isUp=values[values.length-1]>=values[0],color=isUp?"#34d399":"#f87171";
+      if(rateChart) rateChart.destroy();
+      var ctx=document.getElementById("rateChart").getContext("2d");
+      var grad=ctx.createLinearGradient(0,0,0,200);
+      grad.addColorStop(0,isUp?"rgba(52,211,153,.22)":"rgba(248,113,113,.22)");
+      grad.addColorStop(1,"rgba(0,0,0,0)");
+      rateChart=new Chart(ctx,{
+        type:"line",
+        data:{labels:labels,datasets:[{data:values,borderColor:color,backgroundColor:grad,borderWidth:2,
+          pointRadius:0,pointHoverRadius:5,pointHoverBackgroundColor:color,fill:true,tension:.4}]},
+        options:{responsive:true,interaction:{mode:"index",intersect:false},
+          plugins:{legend:{display:false},tooltip:{backgroundColor:"#131c2e",borderColor:"#1e2d47",
+            borderWidth:1,titleColor:"#64748b",bodyColor:"#e2e8f0",
+            callbacks:{label:function(c){return " "+fmtNum(c.raw,4)+" "+to;}}}},
+          scales:{
+            x:{ticks:{color:"#64748b",font:{size:10},maxTicksLimit:8,
+              callback:function(v,i,t){return i%Math.ceil(t.length/7)!==0?"":labels[i].slice(5);}},
+              grid:{color:"rgba(30,45,71,.5)"}},
+            y:{ticks:{color:"#64748b",font:{size:10},callback:function(v){return fmtNum(v,3);}},
+              grid:{color:"rgba(30,45,71,.5)"},
+              suggestedMin:Math.min.apply(null,values)*.998,suggestedMax:Math.max.apply(null,values)*1.002}
+          }}
+      });
+      $("#chartOv").hide();
+    },
+    error:function(){
+      console.warn("Grafik API başarısız:",CHART_URLS[idx]);
+      tryChartFrom(idx+1,from,to,s,e);
+    }
+  });
+}
+
+// ── Çoklu hesap ─────────────────────────────────────────────────
+function doMulti(){
+  var from=document.getElementById("mFrom").value,to=document.getElementById("mTo").value;
+  if(!from||!to) return;
+  var amts=[1,5,10,50,100,500,1000,5000],wrap=document.getElementById("mResults");
+  wrap.innerHTML="";
+  amts.forEach(function(a){
+    var res=cvt(a,from,to),div=document.createElement("div");
+    div.className="col-6 col-md-3";
+    div.innerHTML='<div class="stat-c" style="padding:.7rem"><div class="stat-l">'+fmtNum(a,0)+' '+from+'</div>'+
+      '<div class="stat-v" style="font-size:.92rem;color:var(--cyan)">'+fmtNum(res,2)+' '+to+'</div></div>';
+    wrap.appendChild(div);
+  });
+}
+
+// ── UI güncelle ──────────────────────────────────────────────────
+function applyRates(newRates,source){
+  prevRates=JSON.parse(JSON.stringify(rates));
+  rates=newRates;
+  var ts=nowStr();
+  $("#stDate").text(ts);
+  $("#stSource").text(source);
+  $("#rateTs").text("Güncelleme: "+ts);
+  $("#lastUpdateTime").text("Son: "+ts);
+  $("#apiDot").removeClass().addClass("api-dot live");
+  $("#apiMsg").text("Canlı kur verisi aktif – "+source);
+  $("#refreshBtn").css({borderColor:"var(--green)",color:"var(--green)"});
+  buildTicker();
+  doConvert();
+  doMulti();
+  drawChart(document.getElementById("fromSel").value,document.getElementById("toSel").value,chartDays);
+  startCountdown();
+}
+
+// ── Frankfurter API ile güncel kur çek (jQuery AJAX) ────────────
+var API_URLS=["https://api.frankfurter.dev/v1/latest","https://api.frankfurter.app/latest"];
+
+function fetchRates(){
+  setLoading(true);
+  tryFetchFrom(0);
+}
+
+function tryFetchFrom(idx){
+  if(idx>=API_URLS.length){
+    setLoading(false);
+    $("#apiDot").removeClass().addClass("api-dot err");
+    $("#apiMsg").text("⚠ Bağlantı hatası – yedek kurlar aktif");
+    $("#refreshBtn").css({borderColor:"var(--red)",color:"var(--red)"});
+    buildTicker();
+    doConvert();
+    doMulti();
+    return;
+  }
+  $.ajax({
+    url:API_URLS[idx],
+    dataType:"json",
+    timeout:10000,
+    success:function(data){
+      var newRates=$.extend({EUR:1},data.rates);
+      applyRates(newRates,"Frankfurter API (ECB)");
+      setLoading(false);
+    },
+    error:function(){
+      console.warn("API başarısız:",API_URLS[idx]);
+      tryFetchFrom(idx+1);
+    }
+  });
+}
+
+function setLoading(on){
+  if(on){
+    $("#apiDot").removeClass().addClass("api-dot loading");
+    $("#apiMsg").text("Güncel kurlar alınıyor…");
+    $("#refreshBtn").css({borderColor:"var(--gold)",color:"var(--gold)"});
+  }
+}
+
+// ── Geri sayım ────────────────────────────────────────────────────
+function startCountdown(){
+  countdownVal=REFRESH_SECS;
+  document.getElementById("countdownWrap").style.display="flex";
+  document.getElementById("countdownWrap").style.removeProperty("display");
+  // Fix: override the !important
+  document.getElementById("countdownWrap").setAttribute("style","display:flex!important;align-items:center;gap:.5rem");
+  clearInterval(refreshInterval);
+  refreshInterval=setInterval(function(){
+    countdownVal--;
+    var pct=((REFRESH_SECS-countdownVal)/REFRESH_SECS)*100;
+    var offset=100-(pct);
+    document.getElementById("progCircle").style.strokeDashoffset=offset;
+    document.getElementById("countdownNum").textContent=
+      countdownVal>60?Math.ceil(countdownVal/60)+"d":countdownVal+"s";
+    if(countdownVal<=0){
+      clearInterval(refreshInterval);
+      fetchRates();
+    }
+  },1000);
+}
+
+// ── Olay dinleyiciler (jQuery) ───────────────────────────────────
+$("#convBtn").on("click",doConvert);
+$("#fromSel").on("change",doConvert);
+$("#toSel").on("change",doConvert);
+
+$("#swapBtn").on("click",function(){
+  var fv=$("#fromSel").val(), tv=$("#toSel").val();
+  $("#fromSel").val(tv);
+  $("#toSel").val(fv);
+  var ta=parseFloat($("#toAmount").val());
+  if(!isNaN(ta)&&ta>0) $("#fromAmount").val(ta);
+  doConvert();
+});
+
+var srchTimer;
+$("#srch").on("input",function(){
+  clearTimeout(srchTimer);
+  var val=$(this).val().trim();
+  srchTimer=setTimeout(function(){buildTable(val);},200);
+});
+
+$("#mCalcBtn").on("click",doMulti);
+
+$("#refreshBtn").on("click",function(){
+  clearInterval(refreshInterval);
+  fetchRates();
+});
+
+$(".rtab").on("click",function(){
+  $(".rtab").removeClass("active");
+  $(this).addClass("active");
+  chartDays=parseInt($(this).data("d"));
+  drawChart($("#fromSel").val(),$("#toSel").val(),chartDays);
+});
+
+var isDark=true;
+$("#themeBtn").on("click",function(){
+  isDark=!isDark;
+  $("html").attr("data-theme",isDark?"":"light");
+  $("#themeIco").attr("class",isDark?"bi bi-moon-fill":"bi bi-sun-fill");
+});
+
+// ── Başlatma ─────────────────────────────────────────────────────
+function init(){
+  buildSelects();   // seçicileri HEMEN doldur (yedek kurlarla)
+  buildTable();     // tabloyu göster
+  buildTicker();    // ticker
+  doConvert();      // hesapla
+  doMulti();        // çoklu tablo
+  fetchRates();     // canlı veri çek (Frankfurter API)
+}
+
+if(document.readyState==="loading"){
+  document.addEventListener("DOMContentLoaded",init);
+} else { init(); }
+</script>
+</body>
+</html>
